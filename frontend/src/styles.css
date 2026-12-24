@@ -148,6 +148,7 @@ td { padding: 11px 12px; border-top: 1px solid #e5eaf2; color: #4c5b72; vertical
 .star-hit { position: absolute; top: 0; z-index: 2; width: 50%; height: 100%; padding: 0; border: 0; background: transparent; cursor: pointer; }
 .star-hit-half { left: 0; }
 .star-hit-full { right: 0; }
+.first-rating-star .star-hit-full { left: 0; width: 100%; }
 .star-hit:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 3px; }
 .rating-value { color: var(--muted); font-size: 11px; white-space: nowrap; }
 .review-form textarea { width: 100%; min-height: 54px; resize: vertical; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 4px; outline: none; color: var(--text); font-size: 12px; }

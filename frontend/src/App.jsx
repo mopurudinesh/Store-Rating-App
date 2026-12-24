@@ -15,12 +15,13 @@ export default function App() {
   }, []);
 
   if (!ready) return <div className="loading">Loading…</div>;
+  const showLogin = new URLSearchParams(window.location.search).get('start') === 'login';
 
   return (
     <AuthContext.Provider value={{ user, setUser }}>
       <ApiStatusBanner />
       <Routes>
-        <Route path="/login" element={user ? <Navigate to="/" replace /> : <AuthPage />} />
+        <Route path="/login" element={user && !showLogin ? <Navigate to="/" replace /> : <AuthPage />} />
         <Route path="/register" element={user ? <Navigate to="/" replace /> : <AuthPage register />} />
         <Route path="/*" element={user ? <Shell /> : <Navigate to="/login" replace />} />
       </Routes>
@@ -166,7 +167,7 @@ function OwnerStoreDialog() {
       <form onSubmit={submit}>
         <div className="dialog-head"><h2>Edit store</h2><button type="button" className="close" onClick={() => document.getElementById('owner-store-dialog').close()}>Close</button></div>
         {loading ? <p className="muted">Loading store details…</p> : <>
-          <label>Owner name<input name="name" defaultValue={user.name} minLength="1" maxLength="60" required /></label>
+          <label>Owner name<input name="name" defaultValue={user.name} minLength="20" maxLength="60" required /></label>
           <label>Owner email<input name="email" type="email" autoComplete="email" defaultValue={user.email} required /><small>This email is used to sign in and appears on your store listing.</small></label>
           <label>Store name<input name="storeName" defaultValue={store?.name || ''} minLength="20" maxLength="60" required /></label>
           <label>Store address<textarea name="address" defaultValue={store?.address || ''} maxLength="400" required rows="3" /></label>
@@ -199,8 +200,9 @@ function AuthPage({ register = false }) {
         <Link className="brand auth-brand" to="/login"><img className="brand-mark" src="/storefront-star.svg" alt="" /><span>Rate Store</span></Link>
         <h1>{register ? 'Create account' : 'Sign in'}</h1>
         <form onSubmit={submit} className="form-stack">
-          {register && <label>Name<input name="name" minLength="1" maxLength="60" autoComplete="name" required /></label>}
+          {register && <label>Name<input name="name" minLength="20" maxLength="60" autoComplete="name" required /><small>20–60 characters.</small></label>}
           <label>Email<input name="email" type="email" autoComplete="email" required /></label>
+          {register && <label>Address<textarea name="address" maxLength="400" autoComplete="street-address" required rows="2" /></label>}
           <label>{register ? 'Create password' : 'Password'}<PasswordInput name="password" minLength={register ? 8 : undefined} maxLength={register ? 16 : undefined} pattern={register ? '(?=.*[A-Z])(?=.*[^A-Za-z0-9]).{8,16}' : undefined} autoComplete={register ? 'new-password' : 'current-password'} required />
             {register && <small>8–16 characters, including an uppercase letter and a special character.</small>}
           </label>
@@ -330,10 +332,10 @@ function StarPicker({ value, onChange }) {
   return <div className={`star-picker ${tone ? `star-${tone}` : ''}`} role="group" aria-label="Choose a rating">
     <div className="star-picker-icons">{[1, 2, 3, 4, 5].map(star => {
       const fill = value >= star ? 100 : value >= star - 0.5 ? 50 : 0;
-      return <span className="rating-star" key={star}>
+      return <span className={`rating-star${star === 1 ? ' first-rating-star' : ''}`} key={star}>
         <span className="star-outline" aria-hidden="true">★</span>
         <span className="star-fill" aria-hidden="true" style={{ width: `${fill}%` }}>★</span>
-        <button className="star-hit star-hit-half" type="button" aria-label={`${star - 0.5} stars`} onClick={() => onChange(star - 0.5)} />
+        {star > 1 && <button className="star-hit star-hit-half" type="button" aria-label={`${star - 0.5} stars`} onClick={() => onChange(star - 0.5)} />}
         <button className="star-hit star-hit-full" type="button" aria-label={`${star} stars`} onClick={() => onChange(star)} />
       </span>;
     })}</div>
@@ -532,7 +534,7 @@ function AdminUsers() {
       </tr></thead><tbody>{users.map(user => <tr key={user.id}><td className="strong-cell">{user.name}</td><td>{user.email}</td><td>{user.address}</td><td>{roleNames[user.role]}</td><td><RatingStars value={user.role === 'owner' ? user.averageRating : 0} /></td>{showUserActions && <td className="row-actions">{user.role === 'user' ? '—' : <><button className="icon-action edit-action" type="button" onClick={() => setEditingUser(user)} aria-label={`Edit ${user.name}`} title="Edit user"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 5H6.8A2.8 2.8 0 0 0 4 7.8v9.4A2.8 2.8 0 0 0 6.8 20h9.4a2.8 2.8 0 0 0 2.8-2.8v-6.7" /><path d="m11 13 7.8-7.8a2.1 2.1 0 0 1 3 3L14 16l-4 1z" /></svg></button><button className="icon-action delete-action" type="button" onClick={() => deleteUser(user)} disabled={String(user.id) === String(currentUser.id)} aria-label={`Delete ${user.name}`} title={String(user.id) === String(currentUser.id) ? 'You cannot delete the account you are using' : 'Delete user'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m3 4v6m6-6v6" /></svg></button></>}</td>}</tr>)}</tbody></table></div>
       <Pagination offset={offset} limit={limit} total={total} onChange={setOffset} />
       {showForm && <Modal title="Add a user" close={() => { setShowForm(false); setNewUserRole('user'); setShowOwnerStore(false); }}><form className="form-stack" onSubmit={create}>
-        <label>Name<input name="name" minLength="1" maxLength="60" required /></label>
+        <label>Name<input name="name" minLength="20" maxLength="60" required /></label>
         <label>Email<input name="email" type="email" required /></label>
         {newUserRole !== 'owner' && <label>Address<textarea name="address" maxLength="400" required rows="2" /></label>}
         <label>Temporary password<PasswordInput name="password" minLength="8" maxLength="16" pattern="(?=.*[A-Z])(?=.*[^A-Za-z0-9]).{8,16}" autoComplete="new-password" required /><small>8–16 characters, with an uppercase letter and a special character.</small></label>
@@ -541,7 +543,7 @@ function AdminUsers() {
         {error && <p className="error">{error}</p>}<button className="button save">Create user</button>
       </form></Modal>}
       {editingUser && <Modal title={`Edit ${roleNames[editingUser.role].toLowerCase()}`} close={() => setEditingUser(null)}><form className="form-stack" onSubmit={updateUser}>
-        <label>Name<input name="name" defaultValue={editingUser.name} minLength="1" maxLength="60" required /></label>
+        <label>Name<input name="name" defaultValue={editingUser.name} minLength="20" maxLength="60" required /></label>
         <label>{editingUser.role === 'owner' ? 'Owner email' : 'Email'}<input name="email" type="email" defaultValue={editingUser.email} required /></label>
         <label>Address<textarea name="address" defaultValue={editingUser.address} maxLength="400" required rows="2" /></label>
         <label>Role<input value={roleNames[editingUser.role]} readOnly /></label>
