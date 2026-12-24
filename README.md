@@ -1,8 +1,8 @@
-# Rate Store
+# Rate St🌟re
 
 ## Project overview
 
-Rate Store is a web app for customers to find stores and submit ratings. It has one login system with role-based access for a System Administrator, Normal Users, and Store Owners. Admins manage the platform, customers rate stores, and owners can see the feedback for their store.
+Rate St🌟re is a web app for customers to find stores and submit ratings. It has one login system with role-based access for a System Administrator, Normal Users, and Store Owners. Admins manage the platform, customers rate stores, and owners can see the feedback for their store.
 
 ## Tech stack
 
@@ -43,7 +43,7 @@ Public registration creates Normal User accounts only. The form asks for name, e
 
 ## Key features
 
-- Ratings use half-star steps from 0.5 to 5, with consistent star colors across the app.
+- Ratings use half-star steps from 1 to 5, with consistent star colors across the app.
 - Reviews can include a JPG, PNG, or WebP image up to 5 MB.
 - User, store, and rating tables support ascending and descending sorting. Admin lists can also be searched and filtered.
 - Role access is checked by the API as well as the frontend.
@@ -52,13 +52,13 @@ Public registration creates Normal User accounts only. The form asks for name, e
 
 ## Form validation rules
 
-- **User name:** 1–60 characters.
+- **User name:** 20–60 characters.
 - **Store name:** 20–60 characters.
 - **Address:** Up to 400 characters.
 - **Password:** 8–16 characters, with at least one uppercase letter and one special character.
 - **Email:** Must use a valid email format.
 
-The minimum name length applies to store names. The public user registration form does not ask for an address; admins enter addresses when creating accounts.
+Normal users provide an address during signup. Store owners use their store address for their account address.
 
 ## Demo credentials
 
