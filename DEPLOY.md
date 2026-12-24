@@ -18,9 +18,9 @@ deployment. They do not copy local accounts, reviews or photos.
 3. Check /api/health on the HTTPS Render URL. Expect `{"ok":true}`.
    Copy the origin without /api or a trailing slash.
 4. In [Vercel](https://vercel.com/new), import the same repository on Hobby,
-   select frontend as Root Directory and Vite as framework. Add RENDER_API_URL
-   with the Render origin before deployment. Leave VITE_API_URL unset.
-   Redeploy after changing RENDER_API_URL.
+   select frontend as Root Directory and Vite as framework. Leave VITE_API_URL unset.
+   If the Render origin changes, update both destinations in frontend/vercel.ts
+   and redeploy.
 5. Visit /api/health on the Vercel site. Sign in, refresh to verify the session,
    and sign out. Test a store, customer review and photo after a Render restart.
    The free backend can take time to wake after inactivity.
