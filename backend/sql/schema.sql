@@ -1,4 +1,4 @@
--- Rate Store database
+-- Rate St🌟re database
 -- Run this file once before starting the API if the database does not exist yet.
 
 CREATE DATABASE IF NOT EXISTS store_rating
@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS ratings (
   rating_value DECIMAL(2,1) NOT NULL,
   review       TEXT NULL,
   image_path   VARCHAR(500) NULL,
+  image_data   MEDIUMBLOB NULL,
   created_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
                ON UPDATE CURRENT_TIMESTAMP,
@@ -57,7 +58,7 @@ CREATE TABLE IF NOT EXISTS ratings (
   CONSTRAINT pk_ratings PRIMARY KEY (id),
   CONSTRAINT uq_ratings_user_store UNIQUE (user_id, store_id),
   CONSTRAINT chk_ratings_value CHECK (
-    rating_value BETWEEN 0.5 AND 5 AND MOD(rating_value * 2, 1) = 0
+    rating_value BETWEEN 1 AND 5 AND MOD(rating_value * 2, 1) = 0
   ),
   CONSTRAINT fk_ratings_user
     FOREIGN KEY (user_id) REFERENCES users (id)
