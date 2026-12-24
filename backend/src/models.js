@@ -82,7 +82,7 @@ export const Rating = sequelize.define('ratings', {
     type: DataTypes.DECIMAL(2, 1),
     allowNull: false,
     field: 'rating_value',
-    validate: { min: 0.5, max: 5 }
+    validate: { min: 1, max: 5 }
   },
   review: {
     type: DataTypes.TEXT,
@@ -92,8 +92,10 @@ export const Rating = sequelize.define('ratings', {
     type: DataTypes.STRING(500),
     allowNull: true,
     field: 'image_path'
-  }
+  },
+  imageData: { type: DataTypes.BLOB('medium'), allowNull: true, field: 'image_data' }
 }, {
+  defaultScope: { attributes: { exclude: ['imageData'] } },
   timestamps: true,
   createdAt: 'created_at',
   updatedAt: 'updated_at',

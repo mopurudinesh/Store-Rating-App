@@ -15,6 +15,14 @@ import { User, Store, Rating } from './models.js';
 import { accountRules, accountUpdateRules, ownerStoreUpdateRules, registrationRules, storeUpdateRules, checkValidation } from './validation.js';
 
 const app = express();
+const production = process.env.NODE_ENV === 'production';
+const tidb = process.env.DB_PROVIDER === 'tidb';
+if (production) {
+  app.set('trust proxy', 1);
+  if (!process.env.ADMIN_EMAIL?.trim() || !process.env.ADMIN_PASSWORD || process.env.ADMIN_PASSWORD === 'Appadmin@123') {
+    throw new Error('Set ADMIN_EMAIL and a private ADMIN_PASSWORD before deployment.');
+  }
+}
 const uploadDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../uploads');
 const imageTypes = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
 const imageUpload = multer({
@@ -33,10 +41,22 @@ const configuredSecret = process.env.SESSION_SECRET?.trim();
 const usableSecret = configuredSecret && configuredSecret.length >= 32 && !configuredSecret.toLowerCase().startsWith('replace-');
 if (process.env.NODE_ENV === 'production' && !usableSecret) throw new Error('Set a unique SESSION_SECRET of at least 32 characters before starting in production.');
 const sessionSecret = usableSecret ? configuredSecret : randomBytes(32).toString('hex');
-app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:5173', credentials: true }));
+if (!production || process.env.CLIENT_URL) app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:5173', credentials: true }));
+app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); });
 app.use(express.json());
 app.use(session({ name: 'store.sid', secret: sessionSecret, store: sessionStore, resave: false, saveUninitialized: false, cookie: { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: 24 * 60 * 60 * 1000 } }));
 app.use('/uploads', express.static(uploadDirectory, { dotfiles: 'deny', index: false }));
+app.get('/uploads/:filename', async (req, res, next) => {
+  const { filename } = req.params;
+  if (!/^[0-9a-f-]{36}\.(jpg|png|webp)$/.test(filename)) return res.sendStatus(404);
+  try {
+    const rating = await Rating.unscoped().findOne({
+      attributes: ['imageData'], where: { imagePath: '/uploads/' + filename }
+    });
+    if (!rating?.imageData) return res.sendStatus(404);
+    res.set('X-Content-Type-Options', 'nosniff').type(path.extname(filename)).send(rating.imageData);
+  } catch (error) { next(error); }
+});
 
 const safeUser = ({ id, name, email, address, role }) => ({ id, name, email, address, role });
 const requireAuth = (req, res, next) => req.session.user ? next() : res.status(401).json({ message: 'Please sign in to continue.' });
@@ -96,7 +116,7 @@ app.get('/api/health', async (_req, res) => {
 app.post('/api/auth/register', registrationRules, checkValidation, async (req, res, next) => {
   try {
     const passwordHash = await bcrypt.hash(req.body.password, 12);
-    const user = await User.create({ name: req.body.name.trim(), email: req.body.email, address: '', passwordHash, role: 'user' });
+    const user = await User.create({ name: req.body.name.trim(), email: req.body.email, address: req.body.address.trim(), passwordHash, role: 'user' });
     await new Promise((resolve, reject) => req.session.regenerate(err => err ? reject(err) : resolve()));
     req.session.user = safeUser(user); res.status(201).json({ user: req.session.user });
   } catch (e) { if (e.name === 'SequelizeUniqueConstraintError') return res.status(409).json({ message: 'An account with that email already exists.' }); next(e); }
@@ -218,9 +238,9 @@ app.put('/api/stores/:id/rating', requireAuth, requireRole('user'), imageUpload.
   try {
     const score = Number(req.body.score);
     const review = String(req.body.review || '').trim();
-    if (!Number.isFinite(score) || score < 0.5 || score > 5 || !Number.isInteger(score * 2)) {
+    if (!Number.isFinite(score) || score < 1 || score > 5 || !Number.isInteger(score * 2)) {
       await removeUploadedFile(req.file);
-      return res.status(422).json({ message: 'Choose a rating from 0.5 to 5 in half-star steps.' });
+      return res.status(422).json({ message: 'Choose a rating from 1 to 5 in half-star steps.' });
     }
     if (review.length > 2000) {
       await removeUploadedFile(req.file);
@@ -233,13 +253,18 @@ app.put('/api/stores/:id/rating', requireAuth, requireRole('user'), imageUpload.
     const store = await Store.findByPk(req.params.id);
     if (!store) { await removeUploadedFile(req.file); return res.status(404).json({ message: 'Store not found.' }); }
     const where = { userId: req.session.user.id, storeId: store.id };
-    const [rating, created] = await Rating.findOrCreate({ where, defaults: { score, review, imagePath: req.file ? `/uploads/${req.file.filename}` : null } });
+    const photo = req.file ? {
+      imagePath: '/uploads/' + req.file.filename,
+      imageData: await readFile(req.file.path)
+    } : {};
+    const [rating, created] = await Rating.findOrCreate({ where, defaults: { score, review, ...photo } });
     const previousImage = rating.imagePath;
     rating.score = score;
     rating.review = review;
-    if (req.file) rating.imagePath = `/uploads/${req.file.filename}`;
+    if (req.file) rating.set(photo);
     try { await rating.save(); }
     catch (error) { await removeUploadedFile(req.file); throw error; }
+    await removeUploadedFile(req.file);
     if (req.file && previousImage && previousImage !== rating.imagePath) await removeStoredImage(previousImage);
     res.json({ message: created ? 'Review saved.' : 'Review updated.', score, review, imagePath: rating.imagePath });
   } catch (e) { await removeUploadedFile(req.file); next(e); }
@@ -492,11 +517,22 @@ async function enforceStoreOwnerPairs() {
 }
 
 async function start() {
+  if (tidb && ['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'].some(key => !process.env[key])) {
+    throw new Error('Missing TiDB connection settings.');
+  }
   await sequelize.authenticate();
   await sequelize.sync();
-  await enforceStoreOwnerPairs();
+  // TiDB uses a fresh schema from the models. Legacy MySQL migrations use
+  // MySQL-specific constraint metadata and ALTER TABLE syntax.
+  if (!tidb) await migrateMySql();
+  await initializeService();
+}
+
+async function migrateMySql() {
   const queryInterface = sequelize.getQueryInterface();
+  await enforceStoreOwnerPairs();
   const ratingColumns = await queryInterface.describeTable('ratings');
+  if (!ratingColumns.image_data) await queryInterface.addColumn('ratings', 'image_data', { type: DataTypes.BLOB('medium'), allowNull: true });
   if (!ratingColumns.review) await queryInterface.addColumn('ratings', 'review', { type: DataTypes.TEXT, allowNull: true });
   if (!ratingColumns.image_path) await queryInterface.addColumn('ratings', 'image_path', { type: DataTypes.STRING(500), allowNull: true });
   if (!String(ratingColumns.rating_value.type).toLowerCase().startsWith('decimal')) {
@@ -504,11 +540,15 @@ async function start() {
   }
   const [ratingChecks] = await sequelize.query("SELECT tc.CONSTRAINT_NAME AS name, cc.CHECK_CLAUSE AS clause FROM information_schema.TABLE_CONSTRAINTS tc JOIN information_schema.CHECK_CONSTRAINTS cc ON cc.CONSTRAINT_SCHEMA = tc.CONSTRAINT_SCHEMA AND cc.CONSTRAINT_NAME = tc.CONSTRAINT_NAME WHERE tc.CONSTRAINT_SCHEMA = DATABASE() AND tc.TABLE_NAME = 'ratings' AND tc.CONSTRAINT_TYPE = 'CHECK'");
   const ratingCheck = ratingChecks.find(check => check.name === 'chk_ratings_value');
-  const correctRatingCheck = ratingCheck && String(ratingCheck.clause).includes('0.5') && /MOD/i.test(String(ratingCheck.clause));
+  const correctRatingCheck = ratingCheck && /`?rating_value`?\s*>=\s*1(?:\.0)?/i.test(String(ratingCheck.clause)) && /MOD|%/i.test(String(ratingCheck.clause));
   if (!correctRatingCheck) {
+    await Rating.update({ score: 1 }, { where: { score: { [Op.lt]: 1 } } });
     if (ratingCheck) await sequelize.query('ALTER TABLE ratings DROP CHECK chk_ratings_value');
-    await sequelize.query('ALTER TABLE ratings ADD CONSTRAINT chk_ratings_value CHECK (rating_value >= 0.5 AND rating_value <= 5 AND MOD(rating_value * 2, 1) = 0)');
+    await sequelize.query('ALTER TABLE ratings ADD CONSTRAINT chk_ratings_value CHECK (rating_value >= 1 AND rating_value <= 5 AND MOD(rating_value * 2, 1) = 0)');
   }
+}
+
+async function initializeService() {
   await mkdir(uploadDirectory, { recursive: true });
   await sessionStore.sync();
   const email = (process.env.ADMIN_EMAIL || 'storeappadmin@gmail.com').toLowerCase();
