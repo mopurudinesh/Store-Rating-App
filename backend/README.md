@@ -13,7 +13,7 @@ The main tables are:
 - `ratings` — one rating and review per customer for each store; image paths are optional.
 - `sessions` — sign-in sessions, managed by `connect-session-sequelize`.
 
-Each store must have one owner, and each owner must have one store. Admins create both together from the user form; the owner email is the only email for the pair and can be changed by the owner. Removing a store removes its owner account and ratings, while removing an owner account removes the linked store. Ratings use half-star steps from 0.5 to 5. See [`sql/schema.sql`](sql/schema.sql) for the schema.
+Each store must have one owner, and each owner must have one store. Admins create both together from the user form; the owner email is the only email for the pair and can be changed by the owner. Removing a store removes its owner account and ratings, while removing an owner account removes the linked store. Ratings use half-star steps from 1 to 5. See [`sql/schema.sql`](sql/schema.sql) for the schema.
 
 ## Run the API
 
