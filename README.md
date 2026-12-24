@@ -1,5 +1,9 @@
 # Rate St🌟re
 
+[Open the live demo](https://store-rating-app-one-livid.vercel.app/)
+
+**Public demo.** Admin access is shared. Use fictional data and a unique test password. Anyone with admin access can view, change or delete demo records. The first request may take a minute while the free backend wakes up.
+
 ## Project overview
 
 Rate St🌟re is a web app for customers to find stores and submit ratings. It has one login system with role-based access for a System Administrator, Normal Users, and Store Owners. Admins manage the platform, customers rate stores, and owners can see the feedback for their store.
@@ -62,12 +66,12 @@ Normal users provide an address during signup. Store owners use their store addr
 
 ## Demo credentials
 
-On a new database, the API creates the initial administrator the first time it starts:
+Use this shared administrator account to explore the live demo. Please leave the password unchanged for other visitors.
 
 - **Email:** `storeappadmin@gmail.com`
 - **Password:** `Appadmin@123`
 
-If the administrator account already exists in the database, use its existing password.
+For a private deployment, set your own administrator email and password before starting the API. Changing the environment variables does not change an existing account's password.
 
 ## Setup instructions
 
